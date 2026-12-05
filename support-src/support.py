@@ -173,7 +173,6 @@ def new_day() -> None:
         contents = pattern.sub(new, contents)
         f.seek(0)
         f.write(contents)
-    shutil.copy(new_path / 'part1.py', new_path / 'part2.py')
 
     # edit run configurations
     print('Editing run configuration.')
