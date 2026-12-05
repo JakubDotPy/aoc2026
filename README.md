@@ -1,7 +1,7 @@
-advent of code {{ year }}
+advent of code 2026
 ===================
 
-https://adventofcode.com/{{ year }}
+https://adventofcode.com/2026
 
 ### about
 

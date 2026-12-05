@@ -11,6 +11,7 @@ import shutil
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from dataclasses import field
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Generator
 
 ENV_FILE = Path(__file__).parent.parent.parent / '.env'
@@ -105,10 +107,9 @@ def submit_solution() -> int:
     if RIGHT in contents:
         print(f'\033[42m{RIGHT}\033[m')
         return 0
-    else:
-        # unexpected output?
-        print(contents)
-        return 1
+    # unexpected output?
+    print(contents)
+    return 1
 
 
 def download_input() -> int:
@@ -125,8 +126,7 @@ def download_input() -> int:
     else:
         raise SystemExit('timed out after attempting many times')
 
-    with open('input.txt', 'w') as f:
-        f.write(s)
+    Path('input.txt').write_text(s)
 
     lines = s.splitlines()
     if len(lines) > 10:
@@ -173,6 +173,7 @@ def new_day() -> None:
         contents = pattern.sub(new, contents)
         f.seek(0)
         f.write(contents)
+    shutil.copy(new_path / 'part1.py', new_path / 'part2.py')
 
     # edit run configurations
     print('Editing run configuration.')
@@ -308,8 +309,8 @@ class Direction4(enum.Enum):
 class Pointer:
     x: int = 0
     y: int = 0
-    direction: Direction4 = None
-    grid: 'Grid' = field(init=False, repr=False)
+    direction: Direction4 | None = None
+    grid: Grid = field(init=False, repr=False)
 
     def move(self, n: int = 1) -> Pointer:
         if not self.direction:
@@ -319,9 +320,10 @@ class Pointer:
         self.y += n * dy
         return self
 
-    def look(self, direction: Direction4 = None, n: int = 1) -> str:
+    def look(self, direction: Direction4 | None = None, n: int = 1) -> str:
+        direction = direction or self.direction
         if not direction:
-            direction = self.direction
+            raise ValueError('pointer has no direction')
 
         dx, dy = direction.value
         x = self.x + n * dx
@@ -329,15 +331,15 @@ class Pointer:
         try:
             value = self.grid[(x, y)]
         except KeyError:
-            raise OutOfBounds()
+            raise OutOfBounds from None
         else:
             return value
 
     @property
-    def coords(self):
+    def coords(self) -> tuple[int, int]:
         return self.x, self.y
 
-    def place_at(self, x, y):
+    def place_at(self, x: int, y: int) -> None:
         self.x = x
         self.y = y
 
@@ -346,7 +348,7 @@ class Pointer:
         return self.grid.get((self.x, self.y), None)
 
     @property
-    def state(self):
+    def state(self) -> tuple[tuple[int, int], Direction4 | None, str | None]:
         return self.coords, self.direction, self.value
 
     def __add__(self, other: Pointer) -> Pointer:
@@ -358,25 +360,27 @@ class Pointer:
     def __lt__(self, other: Pointer) -> bool:
         return self.x < other.x and self.y < other.y
 
-    def __eq__(self, other: Pointer) -> bool:
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Pointer):
+            return NotImplemented
         same_coords = self.x == other.x and self.y == other.y
         same_direction = self.direction == other.direction
         return same_coords and same_direction
 
-    def __hash__(self):
+    def __hash__(self) -> int:
         if not self.direction:
-            return hash(self.coords + (0, 0))
-        return hash(self.coords + self.direction.value)
+            return hash((*self.coords, 0, 0))
+        return hash((*self.coords, *self.direction.value))
 
     @staticmethod
-    def adjacent_4(x: int, y: int) -> Generator[tuple[int, int], None, None]:
+    def adjacent_4(x: int, y: int) -> Generator[tuple[int, int]]:
         yield x, y - 1
         yield x + 1, y
         yield x, y + 1
         yield x - 1, y
 
     @staticmethod
-    def adjacent_8(x: int, y: int) -> Generator[tuple[int, int], None, None]:
+    def adjacent_8(x: int, y: int) -> Generator[tuple[int, int]]:
         for y_d in (-1, 0, 1):
             for x_d in (-1, 0, 1):
                 if y_d == x_d == 0:
@@ -402,11 +406,11 @@ class Grid(dict):
             self.pointers.add(pointer)
 
     @property
-    def pointer(self):
+    def pointer(self) -> Pointer:
         return min(self.pointers)
 
     @classmethod
-    def from_string(cls, s: str, map_fn: callable = str) -> Grid:
+    def from_string(cls, s: str, map_fn: Callable[[str], object] = str) -> Grid:
         grid = cls()
         for y, line in enumerate(s.splitlines()):
             for x, char in enumerate(line):
@@ -416,7 +420,7 @@ class Grid(dict):
 
     @staticmethod
     def parse_coords_hash(s: str) -> set[tuple[int, int]]:
-        """use for walls etc."""
+        """Use for walls etc."""
         coords = set()
         for y, line in enumerate(s.splitlines()):
             for x, c in enumerate(line):

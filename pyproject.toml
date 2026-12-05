@@ -66,7 +66,7 @@ inline-quotes = "single"
 
 [tool.ruff.lint.per-file-ignores]
 # Ignore all directories named `tests`.
-"support/support.py" = [
+"support-src/support.py" = [
     "D100",  # don't check docstrings
     "D101",  # ...
     "D102",  # ...
@@ -74,6 +74,12 @@ inline-quotes = "single"
     "D105",  # ...
     "D107",  # ...
     "S101",  # allow asserts in tests
+    "INP001",  # support-src is a single-module project, not a package
+    "S310",  # urlopen only ever gets hardcoded https adventofcode.com URLs
+    "TRY003",  # one-off error messages in CLI helpers
+    "EM101",  # ...
+    "PLR2004",  # display thresholds, not domain constants
+    "N818",  # OutOfBounds is public API used by solutions
 ]
 
 [tool.uv.sources]
